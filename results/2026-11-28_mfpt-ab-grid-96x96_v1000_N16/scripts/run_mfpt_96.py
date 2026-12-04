@@ -4,14 +4,15 @@
 
 Setup as in 2026-11-12_ab-grid-96x96_v1000_N16_tau0.01: 96x96, v = 1000, N = 16
 evenly spaced (N_LIST = 0, 6, .., 90), d_tube = 0, centred initial condition,
-(a, b) in {0.1, 1, 10, 100}^2.
+with (a, b) in {0.1, 1, 10, 100, 1000, 10000}^2 (36 pairs; the 11-12 grid stopped at 100).
 
 Per pair, from computational_tools.mfpt_spectral.MFPTEngine (the solver's
 one-step operator on the symmetry-reduced state, as in the 11-12 power engine):
 
   * MFPT until M <= 0.01 with the conventions of comp_mfpt_by_mass_loss: k* is
     the first step with M(x_k) <= 0.01, MFPT = dT^2 sum_{k <= k*} k J_k, and
-    t_stop = (k* + 1) dT (its sim_time), by the power form;
+    t_stop = (k* + 1) dT (its sim_time), by the power form, and the flux closure
+    1 - M(k*) - dT sum_{k <= k*} J_k (mass neither left nor carried out by J);
   * the same by the eigen form (modal expansion of J), with cond(V), for the
     record: at v = 1000 its amplitudes carry round-off of order eps cond(V);
   * MFPT until T = 4 (the 11-12 horizon) with the conventions of
@@ -40,7 +41,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pandas as pd
 
-AB = [0.1, 1.0, 10.0, 100.0]
+AB = [0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0]
 N = 16                  # tubes, evenly spaced
 G, V = 96, 1000.0
 THRESHOLD = 0.01        # mass retained at which the MFPT sum stops
@@ -82,6 +83,7 @@ def pair(args):
                 mass_at_k_star=m["mass_at_k_star"],
                 mass_at_k_star_minus_1=m["mass_at_k_star_minus_1"],
                 mass_out_by_flux=m["mass_out_by_flux"],
+                flux_closure=1.0 - m["mass_at_k_star"] - m["mass_out_by_flux"],
                 **eig, rel_diff_eigen_vs_power=abs(eig["mfpt_eigen"] / m["mfpt"] - 1),
                 cond_V=md["cond_V"],
                 mfpt_by_time_T4=t["mfpt"], K_T4=t["K"], mass_at_T4=t["mass_at_K"],
@@ -106,7 +108,7 @@ def run(workers=1):
     path = os.path.join(OUT, f"mfpt_96x96_{TAG}.csv")
     d.to_csv(path, index=False)
     with pd.option_context("display.width", 250, "display.max_columns", 30):
-        print(d[["a", "b", "mfpt", "t_stop", "k_star", "mass_at_k_star", "mfpt_eigen",
+        print(d[["a", "b", "mfpt", "t_stop", "k_star", "flux_closure", "mfpt_eigen",
                  "rel_diff_eigen_vs_power", "cond_V", "mfpt_by_time_T4", "wall_build_s",
                  "wall_mass_s", "wall_time_s", "wall_eigen_s"]]
               .to_string(index=False))
